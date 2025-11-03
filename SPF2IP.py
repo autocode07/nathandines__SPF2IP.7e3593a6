@@ -54,49 +54,6 @@ ip_sorter = {
 }
 
 class SPF2IP:
-  def __init__(self, domain):
-    self.included_domains = [ domain ]
-
-  def IPArray(self,ip_version='4'):
-    ips = []
-    CheckedDomains = []
-
-    while True:
-      remaining = set(self.included_domains) - set(CheckedDomains)
-      if not remaining:
-        break
-      for domain in self.included_domains:
-        if domain not in CheckedDomains:
-          NewIncludes = self.FindIncludes(domain)
-          for entry in NewIncludes:
-            self.included_domains.append(entry)
-          CheckedDomains.append(domain)
-
-    for domain in self.included_domains:
-      data = self.Worker(domain,ip_version)
-      for entry in data:
-        ips.append(entry)
-    return sorted(list(set(ips)),key=ip_sorter[ip_version])
-
-  def FindIncludes(self,domain):
-    includes = []
-
-    entries = self.GetSPFArray(domain)
-
-    for entry in entries:
-      regex = re.match(r'^\+?(?:include:|(?:exp|redirect)=)(?P<value>.*)',entry)
-      if regex:
-        if regex.group('value') not in self.included_domains:
-          includes.append(regex.group('value'))
-    return sorted(list(set(includes)))
-
-  def GetSPFArray(self, domain):
-    results = dns_request_unicode(domain,'TXT')
-    for rrset in results:
-      if re.match(r'v=spf1 ',rrset):
-        return sorted(list(set(rrset.lower().split())))
-    # Default return
-    return []
 
   def Worker(self,domain,ip_version):
     output = []
@@ -156,6 +113,49 @@ class SPF2IP:
           output.append(result.compressed.lower())
 
     return sorted(list(set(output)),key=ip_sorter[ip_version])
+
+  def FindIncludes(self,domain):
+    includes = []
+
+    entries = self.GetSPFArray(domain)
+
+    for entry in entries:
+      regex = re.match(r'^\+?(?:include:|(?:exp|redirect)=)(?P<value>.*)',entry)
+      if regex:
+        if regex.group('value') not in self.included_domains:
+          includes.append(regex.group('value'))
+    return sorted(list(set(includes)))
+  def __init__(self, domain):
+    self.included_domains = [ domain ]
+
+  def IPArray(self,ip_version='4'):
+    ips = []
+    CheckedDomains = []
+
+    while True:
+      remaining = set(self.included_domains) - set(CheckedDomains)
+      if not remaining:
+        break
+      for domain in self.included_domains:
+        if domain not in CheckedDomains:
+          NewIncludes = self.FindIncludes(domain)
+          for entry in NewIncludes:
+            self.included_domains.append(entry)
+          CheckedDomains.append(domain)
+
+    for domain in self.included_domains:
+      data = self.Worker(domain,ip_version)
+      for entry in data:
+        ips.append(entry)
+    return sorted(list(set(ips)),key=ip_sorter[ip_version])
+
+  def GetSPFArray(self, domain):
+    results = dns_request_unicode(domain,'TXT')
+    for rrset in results:
+      if re.match(r'v=spf1 ',rrset):
+        return sorted(list(set(rrset.lower().split())))
+    # Default return
+    return []
 
 def main():
   parser = argparse.ArgumentParser(description="Script to extract IP addresses from a SPF record into a list")
