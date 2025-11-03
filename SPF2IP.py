@@ -163,8 +163,6 @@ def main():
   parser.add_argument('--ip-version',choices=['4','6'],default='4',help='Define version of IP list to extract')
 
   args = parser.parse_args()
-
-  lookup = SPF2IP(args.domain)
   if lookup:
     for ip in lookup.IPArray(args.ip_version):
       print(ip)
