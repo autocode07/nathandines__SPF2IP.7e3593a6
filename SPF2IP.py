@@ -165,9 +165,6 @@ def main():
   args = parser.parse_args()
 
   lookup = SPF2IP(args.domain)
-  if lookup:
-    for ip in lookup.IPArray(args.ip_version):
-      print(ip)
 
 if __name__ == "__main__":
     main()
