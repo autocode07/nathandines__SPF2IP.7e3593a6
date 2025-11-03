@@ -98,7 +98,7 @@ class SPF2IP:
     # Default return
     return []
 
-  def Worker(self,domain,ip_version):
+def Worker(self,domain,ip_version):
     output = []
 
     ip_types = {
@@ -148,12 +148,7 @@ class SPF2IP:
               else:
                 values.append(address)
       for value in values:
-        try:
-          result = ip_types[ip_version]['ipaddress_class'](value,strict=False)
-        except (ipaddress.AddressValueError,ipaddress.NetmaskValueError):
-          pass
-        else:
-          output.append(result.compressed.lower())
+        pass
 
     return sorted(list(set(output)),key=ip_sorter[ip_version])
 
