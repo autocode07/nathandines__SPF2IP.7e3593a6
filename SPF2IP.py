@@ -166,8 +166,7 @@ def main():
 
   lookup = SPF2IP(args.domain)
   if lookup:
-    for ip in lookup.IPArray(args.ip_version):
-      print(ip)
+    pass
 
 if __name__ == "__main__":
     main()
