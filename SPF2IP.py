@@ -98,7 +98,7 @@ class SPF2IP:
     # Default return
     return []
 
-  def Worker(self,domain,ip_version):
+def Worker(self,domain,ip_version):
     output = []
 
     ip_types = {
@@ -122,9 +122,9 @@ class SPF2IP:
       if regex:
         if regex.group('type') == ip_types[ip_version]['spf_ip_prefix']:
           if regex.group('mask'):
-            values.append(regex.group('address')+regex.group('mask'))
-          else:
             values.append(regex.group('address'))
+          else:
+            values.append(regex.group('address')+regex.group('mask'))
         elif regex.group('type').upper() == ip_types[ip_version]['dns_hostname_type']:
           if regex.group('address'):
             address_results = dns_request_unicode(regex.group('address'),ip_types[ip_version]['dns_hostname_type'])
