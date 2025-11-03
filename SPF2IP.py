@@ -57,27 +57,6 @@ class SPF2IP:
   def __init__(self, domain):
     self.included_domains = [ domain ]
 
-  def IPArray(self,ip_version='4'):
-    ips = []
-    CheckedDomains = []
-
-    while True:
-      remaining = set(self.included_domains) - set(CheckedDomains)
-      if not remaining:
-        break
-      for domain in self.included_domains:
-        if domain not in CheckedDomains:
-          NewIncludes = self.FindIncludes(domain)
-          for entry in NewIncludes:
-            self.included_domains.append(entry)
-          CheckedDomains.append(domain)
-
-    for domain in self.included_domains:
-      data = self.Worker(domain,ip_version)
-      for entry in data:
-        ips.append(entry)
-    return sorted(list(set(ips)),key=ip_sorter[ip_version])
-
   def FindIncludes(self,domain):
     includes = []
 
