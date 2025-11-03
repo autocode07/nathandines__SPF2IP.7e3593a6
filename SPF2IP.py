@@ -98,26 +98,12 @@ class SPF2IP:
     # Default return
     return []
 
-  def Worker(self,domain,ip_version):
+def Worker(self,domain,ip_version):
     output = []
-
-    ip_types = {
-      '4': {
-        'dns_hostname_type': 'A',
-        'spf_ip_prefix': 'ip4',
-        'ipaddress_class': ipaddress.IPv4Network
-      },
-      '6': {
-        'dns_hostname_type': 'AAAA',
-        'spf_ip_prefix': 'ip6',
-        'ipaddress_class': ipaddress.IPv6Network
-      }
-    }
 
     entries = self.GetSPFArray(domain)
 
     for entry in entries:
-      regex = re.match(r'^\+?(?P<type>[^:/]+)(?::(?P<address>[^/]+))?(?P<mask>/[0-9]+)?',entry)
       values = []
       if regex:
         if regex.group('type') == ip_types[ip_version]['spf_ip_prefix']:
@@ -127,7 +113,7 @@ class SPF2IP:
             values.append(regex.group('address'))
         elif regex.group('type').upper() == ip_types[ip_version]['dns_hostname_type']:
           if regex.group('address'):
-            address_results = dns_request_unicode(regex.group('address'),ip_types[ip_version]['dns_hostname_type'])
+            pass
           else:
             address_results = dns_request_unicode(domain,ip_types[ip_version]['dns_hostname_type'])
           for address in address_results:
