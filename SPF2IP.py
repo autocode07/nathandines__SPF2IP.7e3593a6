@@ -54,108 +54,100 @@ ip_sorter = {
 }
 
 class SPF2IP:
-  def __init__(self, domain):
-    self.included_domains = [ domain ]
 
-  def IPArray(self,ip_version='4'):
-    ips = []
-    CheckedDomains = []
+    def __init__(self, domain):
+        """TODO: Implement this function"""
+        self.domain = domain
+        self.ipv4_addresses = []
+        self.ipv6_addresses = []
+        self.Worker(domain, '4')
+        self.Worker(domain, '6')
 
-    while True:
-      remaining = set(self.included_domains) - set(CheckedDomains)
-      if not remaining:
-        break
-      for domain in self.included_domains:
-        if domain not in CheckedDomains:
-          NewIncludes = self.FindIncludes(domain)
-          for entry in NewIncludes:
-            self.included_domains.append(entry)
-          CheckedDomains.append(domain)
+    def IPArray(self, ip_version='4'):
+        """TODO: Implement this function"""
+        if ip_version == '4':
+            return sorted(list(set(self.ipv4_addresses)), key=ip_sorter['4'])
+        elif ip_version == '6':
+            return sorted(list(set(self.ipv6_addresses)), key=ip_sorter['6'])
+        return []
 
-    for domain in self.included_domains:
-      data = self.Worker(domain,ip_version)
-      for entry in data:
-        ips.append(entry)
-    return sorted(list(set(ips)),key=ip_sorter[ip_version])
+    def FindIncludes(self, domain):
+        """TODO: Implement this function"""
+        includes = []
+        spf_records = self.GetSPFArray(domain)
+        
+        for spf_record in spf_records:
+            # Split SPF record into mechanisms
+            mechanisms = spf_record.split()
+            for mechanism in mechanisms:
+                if mechanism.startswith('include:'):
+                    include_domain = mechanism[8:]  # Remove 'include:' prefix
+                    includes.append(include_domain)
+        
+        return includes
 
-  def FindIncludes(self,domain):
-    includes = []
+    def GetSPFArray(self, domain):
+        """TODO: Implement this function"""
+        txt_records = dns_request_unicode(domain, 'TXT')
+        spf_records = []
+        
+        for record in txt_records:
+            # SPF records start with "v=spf1"
+            if record.startswith('v=spf1'):
+                spf_records.append(record)
+        
+        return spf_records
 
-    entries = self.GetSPFArray(domain)
-
-    for entry in entries:
-      regex = re.match(r'^\+?(?:include:|(?:exp|redirect)=)(?P<value>.*)',entry)
-      if regex:
-        if regex.group('value') not in self.included_domains:
-          includes.append(regex.group('value'))
-    return sorted(list(set(includes)))
-
-  def GetSPFArray(self, domain):
-    results = dns_request_unicode(domain,'TXT')
-    for rrset in results:
-      if re.match(r'v=spf1 ',rrset):
-        return sorted(list(set(rrset.lower().split())))
-    # Default return
-    return []
-
-  def Worker(self,domain,ip_version):
-    output = []
-
-    ip_types = {
-      '4': {
-        'dns_hostname_type': 'A',
-        'spf_ip_prefix': 'ip4',
-        'ipaddress_class': ipaddress.IPv4Network
-      },
-      '6': {
-        'dns_hostname_type': 'AAAA',
-        'spf_ip_prefix': 'ip6',
-        'ipaddress_class': ipaddress.IPv6Network
-      }
-    }
-
-    entries = self.GetSPFArray(domain)
-
-    for entry in entries:
-      regex = re.match(r'^\+?(?P<type>[^:/]+)(?::(?P<address>[^/]+))?(?P<mask>/[0-9]+)?',entry)
-      values = []
-      if regex:
-        if regex.group('type') == ip_types[ip_version]['spf_ip_prefix']:
-          if regex.group('mask'):
-            values.append(regex.group('address')+regex.group('mask'))
-          else:
-            values.append(regex.group('address'))
-        elif regex.group('type').upper() == ip_types[ip_version]['dns_hostname_type']:
-          if regex.group('address'):
-            address_results = dns_request_unicode(regex.group('address'),ip_types[ip_version]['dns_hostname_type'])
-          else:
-            address_results = dns_request_unicode(domain,ip_types[ip_version]['dns_hostname_type'])
-          for address in address_results:
-            if regex.group('mask'):
-              values.append(address+regex.group('mask'))
-            else:
-              values.append(address)
-        elif regex.group('type').upper() == 'MX':
-          if regex.group('address'):
-            mx_results = dns_request_unicode(regex.group('address'),'MX')
-          else:
-            mx_results = dns_request_unicode(domain,'MX')
-          for exchange in mx_results:
-            address_results = dns_request_unicode(exchange,ip_types[ip_version]['dns_hostname_type'])
-            for address in address_results:
-              if regex.group('mask'):
-                values.append(address+regex.group('mask'))
-              else:
-                values.append(address)
-      for value in values:
-        try:
-          result = ip_types[ip_version]['ipaddress_class'](value,strict=False)
-        except (ipaddress.AddressValueError,ipaddress.NetmaskValueError):
-          pass
-        else:
-          output.append(result.compressed.lower())
-
-    return sorted(list(set(output)),key=ip_sorter[ip_version])
+    def Worker(self, domain, ip_version):
+        """TODO: Implement this function"""
+        spf_records = self.GetSPFArray(domain)
+        
+        for spf_record in spf_records:
+            mechanisms = spf_record.split()
+            
+            for mechanism in mechanisms:
+                # Handle ip4: and ip6: mechanisms
+                if mechanism.startswith('ip4:') and ip_version == '4':
+                    ip_addr = mechanism[4:]  # Remove 'ip4:' prefix
+                    self.ipv4_addresses.append(ip_addr)
+                elif mechanism.startswith('ip6:') and ip_version == '6':
+                    ip_addr = mechanism[4:]  # Remove 'ip6:' prefix
+                    self.ipv6_addresses.append(ip_addr)
+                
+                # Handle 'a' mechanism - lookup A/AAAA records
+                elif mechanism == 'a' or mechanism.startswith('a:'):
+                    if mechanism == 'a':
+                        lookup_domain = domain
+                    else:
+                        lookup_domain = mechanism[2:]  # Remove 'a:' prefix
+                    
+                    if ip_version == '4':
+                        a_records = dns_request_unicode(lookup_domain, 'A')
+                        self.ipv4_addresses.extend(a_records)
+                    elif ip_version == '6':
+                        aaaa_records = dns_request_unicode(lookup_domain, 'AAAA')
+                        self.ipv6_addresses.extend(aaaa_records)
+                
+                # Handle 'mx' mechanism - lookup MX records then their A/AAAA
+                elif mechanism == 'mx' or mechanism.startswith('mx:'):
+                    if mechanism == 'mx':
+                        lookup_domain = domain
+                    else:
+                        lookup_domain = mechanism[3:]  # Remove 'mx:' prefix
+                    
+                    mx_records = dns_request_unicode(lookup_domain, 'MX')
+                    for mx_host in mx_records:
+                        if ip_version == '4':
+                            a_records = dns_request_unicode(mx_host, 'A')
+                            self.ipv4_addresses.extend(a_records)
+                        elif ip_version == '6':
+                            aaaa_records = dns_request_unicode(mx_host, 'AAAA')
+                            self.ipv6_addresses.extend(aaaa_records)
+        
+        # Process includes recursively
+        includes = self.FindIncludes(domain)
+        for include_domain in includes:
+            self.Worker(include_domain, ip_version)
 
 def main():
   parser = argparse.ArgumentParser(description="Script to extract IP addresses from a SPF record into a list")
